@@ -1,4 +1,7 @@
 // use creusot_contracts::*;
+// 
+// 注意: Creusot形式検証を実行する場合は、上記をアンコメントし、
+// 以下の仕様属性も有効化してください。
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Gender {
@@ -11,6 +14,30 @@ pub enum Format {
     Standard,
     ThreeD,
     FourD,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RatingRestriction {
+    G,    // 全年齢対象
+    PG12, // 12歳未満は保護者同伴が望ましい
+    R15,  // 15歳未満鑑賞禁止
+    R18,  // 18歳未満鑑賞禁止
+}
+
+#[derive(Debug, Clone)]
+pub struct MovieInfo {
+    pub title: String,
+    pub rating: RatingRestriction,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum TicketError {
+    AgeRestricted {
+        required_age: u8,
+        customer_age: u8,
+        movie_title: String,
+    },
+    InvalidInput(String),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -56,8 +83,7 @@ impl TicketInput {
     }
 }
 
-// #[requires(input.valid())]
-// #[ensures(result >= 0)]
+// #[ensures(result >= 0)]  // Creusot: 非負性保証
 pub fn compute_price(input: &TicketInput) -> u32 {
     let base_price = get_base_price(input);
     let discounted_price = apply_discount(input, base_price);
@@ -102,4 +128,54 @@ fn add_format_charge(input: &TicketInput, base_price: u32) -> u32 {
         Format::ThreeD => base_price + 400,
         Format::FourD => base_price + 1000,
     }
+}
+
+// 年齢制限チェック関数（軸分離）
+// #[requires(input.valid())]
+#[allow(dead_code)]
+fn check_age_restriction(input: &TicketInput, movie: &MovieInfo) -> Result<(), TicketError> {
+    let required_age = match movie.rating {
+        RatingRestriction::G => 0,
+        RatingRestriction::PG12 => 12,
+        RatingRestriction::R15 => 15,
+        RatingRestriction::R18 => 18,
+    };
+
+    if input.age < required_age {
+        Err(TicketError::AgeRestricted {
+            required_age,
+            customer_age: input.age,
+            movie_title: movie.title.clone(),
+        })
+    } else {
+        Ok(())
+    }
+}
+
+// 入力値検証関数（軸分離）
+// #[requires(true)]
+#[allow(dead_code)]
+fn validate_input(input: &TicketInput) -> Result<(), TicketError> {
+    if input.age > 120 {
+        return Err(TicketError::InvalidInput(
+            "年齢が範囲外です (0-120歳)".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+// 統合されたチケット価格計算関数
+// #[requires(true)]
+// #[ensures(result.is_ok() ==> result.unwrap() >= 0)]
+pub fn compute_ticket_price(input: &TicketInput, movie: &MovieInfo) -> Result<u32, TicketError> {
+    // 1. 入力値検証
+    validate_input(input)?;
+
+    // 2. 年齢制限チェック
+    check_age_restriction(input, movie)?;
+
+    // 3. 価格計算（既存ロジック）
+    let price = compute_price(input);
+
+    Ok(price)
 }

@@ -1,6 +1,9 @@
 #[cfg(test)]
 mod tests {
-    use crate::price::{compute_price, Format, Gender, TicketInput};
+    use crate::price::{
+        compute_price, compute_ticket_price, Format, Gender, MovieInfo, RatingRestriction,
+        TicketError, TicketInput,
+    };
 
     #[test]
     fn test_adult_standard_price() {
@@ -177,5 +180,185 @@ mod tests {
                 );
             }
         }
+    }
+
+    // 年齢制限関連のテスト
+    #[test]
+    fn test_g_rated_movie_all_ages() {
+        let movie = MovieInfo {
+            title: "子ども向けアニメ".to_string(),
+            rating: RatingRestriction::G,
+        };
+
+        let child_input = TicketInput {
+            age: 8,
+            gender: Gender::Female,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&child_input, &movie);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1000); // 小人料金
+    }
+
+    #[test]
+    fn test_r15_movie_allowed() {
+        let movie = MovieInfo {
+            title: "アクション映画".to_string(),
+            rating: RatingRestriction::R15,
+        };
+
+        let adult_input = TicketInput {
+            age: 20,
+            gender: Gender::Male,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&adult_input, &movie);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1500); // 大学生料金
+    }
+
+    #[test]
+    fn test_r15_movie_denied() {
+        let movie = MovieInfo {
+            title: "アクション映画".to_string(),
+            rating: RatingRestriction::R15,
+        };
+
+        let child_input = TicketInput {
+            age: 12,
+            gender: Gender::Male,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&child_input, &movie);
+        assert!(result.is_err());
+        match result.unwrap_err() {
+            TicketError::AgeRestricted {
+                required_age,
+                customer_age,
+                movie_title,
+            } => {
+                assert_eq!(required_age, 15);
+                assert_eq!(customer_age, 12);
+                assert_eq!(movie_title, "アクション映画");
+            }
+            _ => panic!("Expected AgeRestricted error"),
+        }
+    }
+
+    #[test]
+    fn test_r18_movie_denied() {
+        let movie = MovieInfo {
+            title: "ホラー映画".to_string(),
+            rating: RatingRestriction::R18,
+        };
+
+        let minor_input = TicketInput {
+            age: 17,
+            gender: Gender::Female,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&minor_input, &movie);
+        assert!(result.is_err());
+        match result.unwrap_err() {
+            TicketError::AgeRestricted {
+                required_age,
+                customer_age,
+                ..
+            } => {
+                assert_eq!(required_age, 18);
+                assert_eq!(customer_age, 17);
+            }
+            _ => panic!("Expected AgeRestricted error"),
+        }
+    }
+
+    #[test]
+    fn test_pg12_movie_boundary() {
+        let movie = MovieInfo {
+            title: "ファミリー映画".to_string(),
+            rating: RatingRestriction::PG12,
+        };
+
+        // 12歳ちょうど - 許可される
+        let exactly_12_input = TicketInput {
+            age: 12,
+            gender: Gender::Male,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&exactly_12_input, &movie);
+        assert!(result.is_ok());
+
+        // 11歳 - 制限される（保護者同伴が望ましいが、システム上は制限）
+        let under_12_input = TicketInput {
+            age: 11,
+            gender: Gender::Female,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&under_12_input, &movie);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_invalid_age_input() {
+        let movie = MovieInfo {
+            title: "普通の映画".to_string(),
+            rating: RatingRestriction::G,
+        };
+
+        let invalid_input = TicketInput {
+            age: 150, // 不正な年齢
+            gender: Gender::Male,
+            is_wednesday: false,
+            couple: false,
+            format: Format::Standard,
+        };
+
+        let result = compute_ticket_price(&invalid_input, &movie);
+        assert!(result.is_err());
+        match result.unwrap_err() {
+            TicketError::InvalidInput(msg) => {
+                assert!(msg.contains("年齢が範囲外"));
+            }
+            _ => panic!("Expected InvalidInput error"),
+        }
+    }
+
+    #[test]
+    fn test_r15_with_discount_and_format() {
+        let movie = MovieInfo {
+            title: "大人向け3D映画".to_string(),
+            rating: RatingRestriction::R15,
+        };
+
+        // シニア + 3D
+        let senior_input = TicketInput {
+            age: 65,
+            gender: Gender::Male,
+            is_wednesday: false,
+            couple: false,
+            format: Format::ThreeD,
+        };
+
+        let result = compute_ticket_price(&senior_input, &movie);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), 1100 + 400); // シルバー割 + 3D料金
     }
 }

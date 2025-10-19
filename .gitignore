@@ -31,3 +31,5 @@ debug/
 # Local env
 .env
 .env.local
+
+.my-tasks

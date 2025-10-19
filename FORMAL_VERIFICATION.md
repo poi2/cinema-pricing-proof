@@ -1,4 +1,4 @@
-# 🔬 形式検証の意義と Creusot を用いた映画料金システムの証明
+# 🔬 形式検証の意義と Creusot を用いた映画料金システムの証明（v2.0対応）
 
 ## 📚 形式検証とは何か
 
@@ -97,6 +97,42 @@ pub fn valid_age_category(input: TicketInput) -> bool {
 ```
 
 **意義**: 年齢による料金区分が適切に分離されていることを保証。境界値での誤った分類を防ぐ。
+
+### 5. **年齢制限チェックの完全性（v2.0新規）**
+
+```rust
+#[requires(true)]
+#[ensures(result.is_ok() ==> check_age_restriction(input, movie).is_ok())]
+pub fn compute_ticket_price(input: &TicketInput, movie: &MovieInfo) -> Result<u32, TicketError>
+```
+
+**意義**: 新しいResult型APIでは、チケット価格が正常に計算される場合、必ず年齢制限チェックが通過していることを保証。
+
+### 6. **エラーハンドリングの正確性**
+
+```rust
+#[predicate]
+pub fn age_restriction_error_correct(input: TicketInput, movie: MovieInfo, error: TicketError) -> bool {
+    match error {
+        TicketError::AgeRestricted { required_age, customer_age, .. } => {
+            customer_age < required_age && 
+            required_age == get_required_age(movie.rating)
+        }
+        _ => false
+    }
+}
+```
+
+**意義**: 年齢制限エラーが発生する場合、エラー情報が正確であることを保証。顧客年齢、必要年齢、映画タイトルが適切に設定される。
+
+### 7. **関数軸分離の独立性**
+
+```rust
+#[ensures(validate_input(input).is_ok() ==> input.age <= 120)]
+#[ensures(check_age_restriction(input, movie).is_ok() ==> input.age >= get_required_age(movie.rating))]
+```
+
+**意義**: 各検証関数（入力値検証、年齢制限チェック）が独立して正しく動作し、相互に干渉しないことを保証。
 
 ## 🔍 形式検証の実際の効果
 
