@@ -1,0 +1,14 @@
+[creusot]
+# Creusot の設定ファイル
+timeout = 30
+memory_limit = 4000
+
+[why3]
+# Why3 の設定
+timeout = 30
+memory_limit = 4000
+
+[z3]
+# Z3 ソルバーの設定  
+timeout = 30
+memory_limit = 4000
