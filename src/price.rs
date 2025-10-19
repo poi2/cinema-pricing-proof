@@ -24,30 +24,32 @@ pub struct TicketInput {
 
 impl TicketInput {
     // #[predicate]
+    #[allow(dead_code)]
     pub fn valid(self) -> bool {
         self.age <= 120
     }
-    
+
     // #[predicate]
     pub fn is_child(self) -> bool {
         self.age < 15
     }
-    
+
     // #[predicate]
     pub fn is_high_school(self) -> bool {
         self.age >= 15 && self.age <= 18
     }
-    
+
     // #[predicate]
     pub fn is_university(self) -> bool {
         self.age > 18 && self.age <= 22
     }
-    
+
     // #[predicate]
+    #[allow(dead_code)]
     pub fn is_adult(self) -> bool {
         self.age >= 18
     }
-    
+
     // #[predicate]
     pub fn is_senior(self) -> bool {
         self.age >= 60
@@ -59,22 +61,20 @@ impl TicketInput {
 pub fn compute_price(input: &TicketInput) -> u32 {
     let base_price = get_base_price(input);
     let discounted_price = apply_discount(input, base_price);
-    let final_price = add_format_charge(input, discounted_price);
-    
-    final_price
+    add_format_charge(input, discounted_price)
 }
 
 // #[requires(input.valid())]
 // #[ensures(result >= 1000 && result <= 1800)]
 fn get_base_price(input: &TicketInput) -> u32 {
     if input.is_child() {
-        1000  // 小人
+        1000 // 小人
     } else if input.is_high_school() {
-        1200  // 高校生
+        1200 // 高校生
     } else if input.is_university() {
-        1500  // 大学生
+        1500 // 大学生
     } else {
-        1800  // 大人
+        1800 // 大人
     }
 }
 
@@ -83,13 +83,13 @@ fn get_base_price(input: &TicketInput) -> u32 {
 // #[ensures(result >= 1100 && result <= 2400)]
 fn apply_discount(input: &TicketInput, base_price: u32) -> u32 {
     if input.couple {
-        2400  // カップル割
+        2400 // カップル割
     } else if input.is_senior() {
-        1100  // シルバー割
+        1100 // シルバー割
     } else if input.gender == Gender::Female && input.is_wednesday {
-        1200  // レディースデー割引
+        1200 // レディースデー割引
     } else {
-        base_price  // 割引なし
+        base_price // 割引なし
     }
 }
 

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::price::{TicketInput, Gender, Format, compute_price};
+    use crate::price::{compute_price, Format, Gender, TicketInput};
 
     #[test]
     fn test_adult_standard_price() {
@@ -167,7 +167,15 @@ mod tests {
                 format,
             };
             let price = compute_price(&input);
-            assert!(price >= 0, "Price should be non-negative for input: {:?}", input);
+            // u32は常に非負だが、仕様として明示的に確認
+            #[allow(clippy::absurd_extreme_comparisons)]
+            {
+                assert!(
+                    price >= 0,
+                    "Price should be non-negative for input: {:?}",
+                    input
+                );
+            }
         }
     }
 }

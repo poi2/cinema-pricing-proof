@@ -57,7 +57,20 @@ cargo install creusot-contracts
 cargo creusot
 ```
 
-### 3. 個別テストケース
+### 3. コード品質チェック
+
+```bash
+# コードフォーマット
+cargo fmt
+
+# Linting（警告チェック）
+cargo clippy
+
+# すべてを一括実行
+cargo fmt && cargo clippy && cargo test
+```
+
+### 4. 個別テストケース
 
 ```bash
 # 特定のテストのみ実行
